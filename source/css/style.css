@@ -42,9 +42,9 @@ body.focused #panel { transform: none; visibility: visible; }
 dl div { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 dt { color: var(--muted); }
 dd { text-align: right; font-variant-numeric: tabular-nums; }
-#moons { list-style: none; padding: 0; }
-#moons li { padding: 7px 0; border-bottom: 1px solid var(--line); }
-#moons small { display: block; font-size: 13px; color: var(--muted); }
+#list { list-style: none; padding: 0; }
+#list li { padding: 7px 0; border-bottom: 1px solid var(--line); }
+#list small { display: block; font-size: 13px; color: var(--muted); }
 
 #bar { position: fixed; right: 0; bottom: 0; left: 0; padding: 12px 20px; display: flex; flex-wrap: wrap;
   align-items: center; justify-content: center; gap: 8px 24px; transition: left .45s; }
@@ -75,3 +75,21 @@ body.focused #bar { left: var(--panel-w); }
 #credit { margin-top: 4px; font-size: 12px; }
 #credit a { color: inherit; pointer-events: auto; }
 body.focused #credit a { pointer-events: none; }
+
+/* Galaxy labels sit on a bright picture, so they get a dark backing */
+#labels .place, #labels .here { padding: 0 7px; border-radius: 4px; background: rgba(5, 6, 10, .68); }
+#labels .place { font-size: 12px; }
+#labels .here { margin-top: 9px; font-weight: 600; color: var(--accent); z-index: 1; }
+#labels .here::before { content: ""; position: absolute; left: calc(50% - 7px); top: -21px; width: 14px; height: 14px;
+  border: 2px solid var(--accent); border-radius: 50%; } /* ring around the Sun's place */
+#intro { text-shadow: 0 0 4px #000, 0 0 10px #000; }
+#bar { background: linear-gradient(transparent, rgba(5, 6, 10, .85) 45%); }
+
+#list button { padding: 0; color: var(--accent); text-align: left; }
+#list button:hover { text-decoration: underline; }
+#photo { margin-top: 16px; }
+#photo img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 6px; }
+#photo figcaption { margin-top: 6px; font-size: 13px; color: var(--muted); }
+
+#enter { display: block; width: 100%; margin-top: 18px; padding: 10px 14px; border-radius: 6px; background: var(--accent); color: #1b1204; font-weight: 600; }
+#enter:hover { background: #ffd08a; }

@@ -38,3 +38,59 @@ const BODIES = [
     facts: { 'Diameter': '49,528 km', 'Distance from Sun': '4.5 billion km', 'Year': '164.8 Earth years', 'Rotation': '16 h 7 min', 'Cloud-top temperature': 'About −200 °C', 'Gravity': '11.0 m/s²', 'Known moons': 'At least 16' },
     moons: [['Proteus', .14, 2.1, 1.12, '#8b8a88', 'Dark and irregular in shape'], ['Triton', .34, 3.2, -5.88, '#dcc8c0', 'Orbits backwards; probably a captured world'], ['Nereid', .1, 4.2, 360, '#a9abae', 'Follows a very stretched orbit in reality']] }
 ];
+
+const GALAXY = { name: 'Milky Way', type: 'Barred spiral galaxy',
+  desc: 'Our home galaxy: a vast, turning disc of stars, gas and dust with a bright bar across its centre. The Sun is one ordinary star, a little over halfway out from the centre. No spacecraft has ever left the galaxy, so this view is a NASA illustration based on measurements.',
+  facts: { 'Diameter': 'About 100,000 light-years', 'Stars': '100 to 400 billion', 'Age': 'About 13 billion years', 'Sun to centre': 'About 26,000 light-years', 'One orbit of the Sun': 'About 230 million years', 'Our location': 'Orion Spur', 'Central black hole': 'Sagittarius A*, about 4 million Suns' }, moons: [] };
+
+/* Places to visit in the galaxy.
+   at    : position on the galaxy image (0 to 1, from the top left), read from NASA's annotated version
+   view  : camera distance on arrival, in scene units
+   sights: [name, note] shown as a list in the panel
+   Black holes also have: reach (size of the region where light is bent), hot and cool (disc colours),
+   stars [name, orbit size, stretch 0-1, seconds per orbit, tilt, direction, start], companion         */
+const GALAXY_PLACES = [
+  { name: 'Sagittarius A*', label: 'Sagittarius A* (black hole)', type: 'Supermassive black hole', at: [.5, .5], view: 175, reach: 48,
+    hot: [1, .86, .6], cool: [.85, .27, .05],
+    desc: 'The giant black hole at the very centre of the Milky Way. Nothing that crosses its edge, not even light, can escape. Its gravity bends light so strongly that you can see the far side of the glowing disc lifted up over the top.',
+    image: { src: 'images/sagittarius-a-eht.jpg', alt: 'Blurry orange ring of light around a dark centre', caption: 'The real thing: the first image of Sagittarius A*, released in 2022. Credit: EHT Collaboration, CC BY 4.0' },
+    facts: { 'Mass': 'About 4.3 million Suns', 'Width of event horizon': 'About 25 million km', 'Distance from Earth': 'About 27,000 light-years', 'First detected': '1974, as a radio source', 'First image': '2022' },
+    inside: { name: 'Inside Sagittarius A*', type: 'Beyond the event horizon',
+      desc: "You have crossed the event horizon. From here every path leads towards the centre, and no engine is strong enough to turn back. In a black hole this large, you would not feel anything special at the moment of crossing.",
+      facts: {"Way out":"None","Time left to the centre":"About one minute at most","Escape speed":"Faster than light"},
+      sightsTitle: 'What you are seeing',
+      sights: [['This is imagination', 'No one can see inside a black hole, because no light or signal ever gets out. This view is an artistic idea, not a simulation'], ['Bright ring', 'The last light from the universe outside, falling in with you'], ['Dark middle', 'The singularity, where our present laws of physics stop working']] },
+    sightsTitle: 'What you are seeing',
+    sights: [['Dark centre', 'The shadow of the black hole. Light that enters never comes back'], ['Thin bright ring', 'Light that circled the black hole before escaping'], ['Glowing disc', 'Hot gas spiralling in. One side is brighter because it moves towards you. The real disc is much fainter'], ['S2', 'A real star that circles the black hole every 16 years, at up to about 2.5% of the speed of light']],
+    stars: [['S2', 98, .74, 16, .5, .6, 2.2], ['', 122, .55, 24, -.7, 2.1, .5], ['', 84, .5, 13, 1.1, 3.6, 4], ['', 140, .66, 30, .35, 4.7, 1.4], ['', 108, .6, 20, -1.2, 5.5, 5.2], ['', 150, .45, 34, .9, 1.3, 3.3]] },
+  { name: 'Cygnus X-1', label: 'Cygnus X-1 (black hole)', above: true, type: 'Stellar black hole with a companion star', at: [.45, .674], view: 210, reach: 32,
+    hot: [.85, .93, 1], cool: [.25, .42, 1],
+    desc: 'The first object widely accepted to be a black hole. It formed from a dying massive star and now pulls gas from a huge blue star beside it. The gas heats up to millions of degrees and shines in X-rays.',
+    facts: { 'Mass': 'About 21 Suns', 'Width of event horizon': 'About 120 km', 'Distance from Earth': 'About 7,200 light-years', 'Discovered': '1964, by an X-ray rocket flight', 'Constellation': 'Cygnus, the Swan' },
+    inside: { name: 'Inside Cygnus X-1', type: 'Beyond the event horizon',
+      desc: "You have crossed the event horizon. In a black hole this small, gravity pulls much harder on your feet than on your head, so a real traveller would be stretched apart before even getting here. Scientists call it spaghettification.",
+      facts: {"Way out":"None","Time left to the centre":"Less than a thousandth of a second","Escape speed":"Faster than light"},
+      sightsTitle: 'What you are seeing',
+      sights: [['This is imagination', 'No one can see inside a black hole, because no light or signal ever gets out. This view is an artistic idea, not a simulation'], ['Bright ring', 'The last light from the universe outside, falling in with you'], ['Dark middle', 'The singularity, where our present laws of physics stop working']] },
+    sightsTitle: 'What you are seeing',
+    sights: [['Blue supergiant', 'The companion star, about 40 times the mass of the Sun. It and the black hole circle each other every 5.6 days'], ['Gas stream', 'Material pulled off the star by gravity'], ['Glowing disc', 'Gas spiralling in at enormous speed. The disc is drawn far larger than it really is compared with the star']],
+    companion: { name: 'Blue supergiant', size: 24, distance: 92, period: 40 } },
+  { name: 'Perseus Arm', type: 'Major spiral arm', at: [.703, .73], view: 19000,
+    desc: 'One of the two main arms of the galaxy, and the next one outwards from the Sun. It is full of young star clusters and glowing clouds of gas.',
+    facts: { 'Nearest part to us': 'About 6,400 light-years', 'Position': 'Outside the Sun’s orbit' }, sightsTitle: 'Found in this arm',
+    sights: [['Crab Nebula', 'Remains of a star seen exploding in the year 1054'], ['Double Cluster', 'Two bright young star clusters side by side'], ['Heart and Soul Nebulae', 'Huge clouds where stars are being born']] },
+  { name: 'Scutum–Centaurus Arm', type: 'Major spiral arm', at: [.648, .312], view: 19000,
+    desc: 'The other main arm. It starts at the end of the central bar and winds around the galaxy, passing between us and the centre. Many of its stars are hidden from us by dust.',
+    facts: { 'Starts at': 'The end of the central bar', 'Position': 'Between the Sun and the centre, then behind it' }, sightsTitle: 'Found in this arm',
+    sights: [['RSGC1', 'A cluster packed with rare red supergiant stars, near the base of the arm']] },
+  { name: 'Sagittarius Arm', type: 'Minor spiral arm', at: [.383, .477], view: 17000,
+    desc: 'The next arm inwards from the Sun. Many of the most photographed nebulae in our night sky belong to it. It shares its name with the constellation, not with the black hole.',
+    facts: { 'Nearest part to us': 'Roughly 5,000 light-years', 'Position': 'Just inside the Sun’s orbit' }, sightsTitle: 'Found in this arm',
+    sights: [['Eagle Nebula', 'Home of the famous Pillars of Creation'], ['Lagoon Nebula', 'A star nursery you can see without a telescope from a dark place'], ['Omega Nebula', 'One of the brightest and most massive star-forming regions nearby']] },
+  { name: 'Norma Arm', type: 'Minor spiral arm', at: [.617, .46], view: 15000,
+    desc: 'An inner arm, close to the central bar. Thick dust blocks our view in ordinary light, so it is mapped mostly with radio and infrared telescopes.',
+    facts: { 'Position': 'Close to the centre', 'Mapped with': 'Radio and infrared telescopes' }, sights: [] },
+  { name: 'Outer Arm', type: 'Minor spiral arm', at: [.285, .695], view: 17000,
+    desc: 'A faint arm beyond the Perseus Arm, near the edge of the bright part of the disc. It has fewer stars and less star formation than the inner arms.',
+    facts: { 'Position': 'Beyond the Perseus Arm', 'Compared with inner arms': 'Fainter, with fewer young stars' }, sights: [] }
+];

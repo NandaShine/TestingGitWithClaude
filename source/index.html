@@ -17,8 +17,8 @@
 
 <header id="intro">
   <h1>Solar System</h1>
-  <p>Click a planet to zoom in. Drag to look around, scroll to zoom.</p>
-  <p id="credit">Planet images: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></p>
+  <p>Click a planet to zoom in. Drag to look around, scroll to zoom. Keep zooming out to see the whole galaxy.</p>
+  <p id="credit">Planet images: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Galaxy: NASA/JPL-Caltech</p>
 </header>
 
 <aside id="panel" aria-label="Details">
@@ -26,11 +26,13 @@
   <h2 id="name"></h2>
   <p id="type"></p>
   <p id="desc"></p>
+  <figure id="photo" hidden><img id="photoImage" alt=""><figcaption id="photoCaption"></figcaption></figure>
+  <button id="enter" hidden></button>
   <h3>Facts</h3>
   <dl id="facts"></dl>
-  <div id="moonSection">
-    <h3 id="moonTitle"></h3>
-    <ul id="moons"></ul>
+  <div id="listSection">
+    <h3 id="listTitle"></h3>
+    <ul id="list"></ul>
   </div>
 </aside>
 
@@ -47,6 +49,8 @@
 <script src="js/data.js"></script>
 <script src="js/textures.js"></script>
 <script src="js/scene.js"></script>
+<script src="js/blackhole.js"></script>
+<script src="js/galaxy.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

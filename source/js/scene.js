@@ -1,28 +1,40 @@
+function createLabel(text, className) {
+  const el = document.createElement('span');
+  el.textContent = text; el.className = className;
+  document.getElementById('labels').append(el);
+  const width = el.offsetWidth; // measured before hiding, because hidden elements have no width
+  el.hidden = true;
+  return { el, width };
+}
+
 /* ---------- Scene ----------
    Builds the Sun, planets, moons, rings, orbits, asteroid belt and stars.
    Returns the objects that app.js animates.                               */
 function buildScene(THREE, textures) {
-  const scene = new THREE.Scene();
+  const scene = new THREE.Scene(), solar = new THREE.Group(); // solar: everything hidden at galaxy scale
+  scene.add(solar);
   scene.add(new THREE.AmbientLight(0xffffff, .4));
   scene.add(new THREE.PointLight(0xfff4e0, 3.2, 0, 0)); // no falloff, so the outer planets stay visible
 
   /* Stars and asteroid belt */
-  function points(count, size, color, place) {
+  function points(parent, count, size, color, place) {
     const pos = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) pos.set(place(), i * 3);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const mesh = new THREE.Points(geometry, new THREE.PointsMaterial({ size, color, sizeAttenuation: false }));
-    scene.add(mesh);
+    const mesh = new THREE.Points(geometry, new THREE.PointsMaterial({ size, color, sizeAttenuation: false, transparent: true, depthWrite: false }));
+    parent.add(mesh);
     return mesh;
   }
   const onSphere = r => () => {
     const y = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, c = Math.sqrt(1 - y * y);
     return [Math.cos(a) * c * r, y * r, Math.sin(a) * c * r];
   };
-  points(3500, 1.1, 0x8d95a8, onSphere(1400));
-  points(500, 2, 0xe6ebf7, onSphere(1400));
-  const belt = points(1800, 1.2, 0x8a7d6c, () => {
+  const sky = new THREE.Group(); // follows the camera, so the background stars are never left behind
+  scene.add(sky);
+  points(sky, 3500, 1.1, 0x8d95a8, onSphere(1400));
+  points(sky, 500, 2, 0xe6ebf7, onSphere(1400));
+  const belt = points(solar, 1800, 1.2, 0x8a7d6c, () => {
     const a = Math.random() * Math.PI * 2, r = 31 + Math.random() * 2.8;
     return [Math.cos(a) * r, (Math.random() - .5) * .8, Math.sin(a) * r];
   });
@@ -52,15 +64,6 @@ function buildScene(THREE, textures) {
     map.colorSpace = THREE.SRGBColorSpace;
     return map;
   }
-  function addLabel(text, className) {
-    const el = document.createElement('span');
-    el.textContent = text; el.className = className;
-    document.getElementById('labels').append(el);
-    const width = el.offsetWidth; // measured before hiding, because hidden elements have no width
-    el.hidden = true;
-    return { el, width };
-  }
-
   /* Sun, planets and moons */
   const sphere = new THREE.SphereGeometry(1, 96, 64), smallSphere = new THREE.SphereGeometry(1, 40, 28);
   const bodies = BODIES.map((data, index) => {
@@ -72,14 +75,14 @@ function buildScene(THREE, textures) {
       : new THREE.MeshStandardMaterial({ map, roughness: .9 }));
     mesh.scale.setScalar(data.radius);
     tilted.rotation.z = -data.tilt * Math.PI / 180;
-    tilted.add(mesh); system.add(tilted); scene.add(system);
+    tilted.add(mesh); system.add(tilted); solar.add(system);
 
     const body = { data, system, mesh, pos: system.position, radius: data.radius, clouds: null,
       angle: index * 2.4, // golden-angle spacing spreads the planets around the Sun
       orbitSpeed: data.year ? .2 * Math.sqrt(365.25 / data.year) : 0,
       spinSpeed: .5 * Math.pow(24 / data.day, .4),
-      label: addLabel(data.name, 'planet') };
-    if (data.orbit) scene.add(orbitLine(data.orbit, .22));
+      label: createLabel(data.name, 'planet') };
+    if (data.orbit) solar.add(orbitLine(data.orbit, .22));
 
     if (data.name === 'Earth') {
       body.clouds = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({
@@ -101,7 +104,7 @@ function buildScene(THREE, textures) {
       moon.scale.setScalar(radius);
       const line = orbitLine(r, .16);
       plane.add(moon, line);
-      return { mesh: moon, line, r, radius, angle: i * 2.4 + 1, speed: Math.sign(period) / Math.sqrt(Math.abs(period)), pos: new THREE.Vector3(), label: addLabel(name, 'moon') };
+      return { mesh: moon, line, r, radius, angle: i * 2.4 + 1, speed: Math.sign(period) / Math.sqrt(Math.abs(period)), pos: new THREE.Vector3(), label: createLabel(name, 'moon') };
     });
     return body;
   });
@@ -115,7 +118,7 @@ function buildScene(THREE, textures) {
   glowCtx.fillStyle = gradient; glowCtx.fillRect(0, 0, 256, 256);
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(glowCanvas), blending: THREE.AdditiveBlending, depthWrite: false }));
   glow.scale.setScalar(26);
-  scene.add(glow);
+  solar.add(glow);
 
-  return { scene, belt, bodies };
+  return { scene, solar, sky, belt, bodies };
 }

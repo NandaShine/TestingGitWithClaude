@@ -5,7 +5,7 @@
 const TEXTURE_FILES = {
   Sun: 'sun.jpg', Mercury: 'mercury.jpg', Venus: 'venus.jpg', Earth: 'earth.jpg', EarthClouds: 'earth-clouds.jpg',
   Moon: 'moon.jpg', Mars: 'mars.jpg', Jupiter: 'jupiter.jpg', Saturn: 'saturn.jpg', SaturnRing: 'saturn-ring.png',
-  Uranus: 'uranus.jpg', Neptune: 'neptune.jpg'
+  Uranus: 'uranus.jpg', Neptune: 'neptune.jpg', Galaxy: 'milky-way.jpg'
 };
 
 function loadScript(src) {
