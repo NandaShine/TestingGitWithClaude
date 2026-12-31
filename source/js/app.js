@@ -9,6 +9,7 @@ async function start() {
   const textures = await loadTextures(THREE);
   const { scene, solar, sky, belt, bodies, lamp } = buildScene(THREE, textures);
   const { comets, setHeight } = buildComets(THREE, textures, solar);
+  const motion = buildMotion(THREE, bodies, solar);
   const galaxy = buildGalaxy(THREE, textures, scene);
   const inside = buildInside(THREE, scene);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -21,7 +22,9 @@ async function start() {
   controls.enablePan = false;
 
   /* ---------- Simulation ---------- */
+  let elapsed = 0; // seconds of animation so far
   function simulate(dt) {
+    elapsed += dt;
     for (const b of bodies) {
       b.angle += b.orbitSpeed * dt;
       b.pos.set(Math.cos(b.angle) * b.data.orbit, 0, -Math.sin(b.angle) * b.data.orbit);
@@ -35,6 +38,7 @@ async function start() {
     }
     for (const comet of comets) comet.animate(dt);
     belt.rotation.y += .07 * dt;
+    motion.animate(dt);
     galaxy.turn(dt);
     inside.animate(dt);
     scene.updateMatrixWorld();
@@ -56,11 +60,12 @@ async function start() {
   const sheetQuery = matchMedia('(max-width: 760px) and (orientation: portrait)'), touch = matchMedia('(pointer: coarse)').matches;
   const narrow = () => sheetQuery.matches;
   let panelWidth = 380, panelHeight = 0;
-  const measurePanel = () => { panelWidth = $('panel').offsetWidth; panelHeight = $('panel').offsetHeight; };
+  const measurePanel = () => { panelWidth = $('panel').offsetWidth; panelHeight = $('panel').offsetHeight + (narrow() ? $('bar').offsetHeight : 0); };
   const freeAspect = () => focus && !narrow() ? (width - panelWidth) / height : focus ? width / (height - panelHeight) : width / height;
 
   function viewOffset(body) { // where the camera should sit, relative to what it looks at
     const fit = Math.max(1, 1.25 / freeAspect());
+    if (!body && motion.on) return new THREE.Vector3(.12, .5, 1).setLength(430 * Math.max(1, 1.2 / freeAspect())); // from the side, where the spirals show best
     if (!body) return (width < height ? new THREE.Vector3(0, 220, 150) : new THREE.Vector3(0, 125, 235)).multiplyScalar(Math.max(1, 1.35 / freeAspect()));
     if (body === galaxy) return new THREE.Vector3(0, .82, .57).setLength(galaxy.width * 1.12 * fit);
     if (body.detail) return new THREE.Vector3(0, body.data.planets ? .6 : body.data.cloud ? .12 : .2, 1).setLength(body.data.view * fit).applyAxisAngle(UP, body.angle);
@@ -122,7 +127,7 @@ async function start() {
     camera.position.copy(from.normalize().lerp(offset.normalize(), e).setLength(d)).add(controls.target);
   }
   function updateCamera(dt) {
-    const center = focus ? focus.pos : ORIGIN;
+    const center = focus ? focus.pos : motion.on ? motion.center : ORIGIN;
     if (fall) updateFall(dt);
     else if (flight) {
       flight.t = reducedMotion ? 1 : Math.min(1, flight.t + dt / (flight.far ? 4.5 : 1.9));
@@ -154,7 +159,7 @@ async function start() {
       // Scrolling right up to a black hole pulls you in
       if (focus?.hole && camera.position.distanceTo(center) < horizon(focus) * 3) fallIn();
     }
-    updateScale();
+    updateScale(dt);
     // Slide the picture so the planet is centred in the space beside the panel
     const k = reducedMotion ? 1 : 1 - Math.exp(-dt * 4);
     shiftX += ((focus && !narrow() ? panelWidth / 2 : 0) - shiftX) * k;
@@ -166,7 +171,7 @@ async function start() {
     camera.setViewOffset(width, height, -shiftX, shiftY, width, height);
     camera.updateMatrixWorld();
   }
-  function updateScale() { // cross-fades between the solar system and the galaxy
+  function updateScale(dt) { // cross-fades between the solar system and the galaxy
     const fromSun = camera.position.length();
     galaxyView = THREE.MathUtils.smoothstep(Math.log(fromSun), Math.log(1500), Math.log(12000));
     let shown;
@@ -174,6 +179,7 @@ async function start() {
     lamp.position.copy(shown?.data.planets ? shown.pos : ORIGIN); // lights the planets of whichever system is on screen
     heavy = !shown || shown.data.planets ? null : shown.hole ? 'hole' : 'nebula'; // black holes and nebulae take much more work to draw than star systems
     solar.visible = galaxyView < 1;
+    motion.show(reducedMotion ? 9 : dt, 1 - galaxyView);
     sky.position.copy(camera.position);
     for (const stars of sky.children) stars.material.opacity = 1 - .65 * galaxyView;
     controls.zoomSpeed = camera.position.distanceTo(controls.target) > 500 ? 4 : focus?.detail ? 2 : 1; // empty space goes by faster
@@ -188,6 +194,7 @@ async function start() {
     camera.updateProjectionMatrix();
     measurePanel();
     setHeight(height * renderer.getPixelRatio());
+    ribbonScreen.value = { x: width, y: height };
   }
 
   /* ---------- Labels and picking ---------- */
@@ -244,6 +251,16 @@ async function start() {
       placeLabel(place, placesShown());
       for (const item of place.detail?.labels || []) placeLabel(item, place === focus && !flight && !fall && holeView > .9 && !(place.detail.blocker && hiddenBehind(item.pos, { pos: place.pos, radius: place.detail.blocker * .98 })));
     }
+    placeLabel(galaxy.path, placesShown()); // last, so it only shows where there is room
+  }
+  const yearSeconds = Math.PI * 2 / bodies.find(body => body.data.name === 'Earth').orbitSpeed;
+  const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+  function updateClock() { // time passed among the planets, the galaxy's age at galaxy scale
+    const months = Math.floor(elapsed / yearSeconds * 12);
+    const text = galaxyView > .5 ? `${(13 + elapsed / galaxy.lap * .23).toFixed(3)} billion years` : `${plural(Math.floor(months / 12), 'year')}, ${plural(months % 12, 'month')}`;
+    $('clock').hidden = holeView > .05; // other places do not follow either clock
+    $('clock').dataset.label = galaxyView > .5 ? 'Galaxy age: ' : 'Time: ';
+    if ($('clock').textContent !== text) $('clock').textContent = text;
   }
   const HOLE = {}; // picked when the black hole being visited is clicked
   const HOME = {}; // picked when the Sun's marker in the galaxy is clicked
@@ -378,12 +395,20 @@ async function start() {
     if (!e.buttons) canvas.classList.toggle('hit', !!pick(e.clientX, e.clientY));
   });
 
+  $('motion').onclick = () => {
+    motion.on = !motion.on;
+    $('motion').setAttribute('aria-pressed', motion.on);
+    $('motionNote').hidden = !motion.on;
+    document.body.classList.toggle('moving', motion.on);
+    if (motion.on || (!focus && !galaxyView)) flyTo(null); // the whole system has to be in view to see the spirals
+  };
+
   let paused = false, speed = 1;
   $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? 'Play' : 'Pause'; };
   $('speed').oninput = e => { speed = +e.target.value; $('speedOut').textContent = speed + '×'; };
 
   /* ---------- Run ---------- */
-  addEventListener('resize', () => { resize(); if (!focus && !flight && !galaxyView) camera.position.setLength(viewOffset(null).length()); });
+  addEventListener('resize', () => { resize(); if (!focus && !flight && !galaxyView) camera.position.sub(controls.target).setLength(viewOffset(null).length()).add(controls.target); });
   resize();
   simulate(0);
   camera.position.copy(viewOffset(null));
@@ -422,6 +447,7 @@ async function start() {
     simulate(paused ? 0 : dt * speed);
     updateCamera(dt);
     updateLabels();
+    updateClock();
     renderer.render(scene, camera);
   });
   $('status').hidden = true;

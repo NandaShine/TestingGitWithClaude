@@ -20,8 +20,11 @@
   <h1>Solar System</h1>
   <p class="mouse">Click a planet or comet to zoom in. Drag to look around, scroll to zoom. Keep zooming out to see the whole galaxy.</p>
   <p class="finger">Tap a planet or comet. Drag to look around, pinch to zoom out to the galaxy.</p>
+  <p id="motionNote" hidden>The Sun travels around the galaxy at about 230 km/s, so each planet’s path through space is a spiral. The spirals are squeezed here: at true scale they would look almost straight.</p>
   <p id="credit">Planet images: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Galaxy: NASA/JPL-Caltech</p>
 </header>
+
+<p id="clock" hidden></p>
 
 <aside id="panel" aria-label="Details">
   <div id="panelTop">
@@ -45,6 +48,7 @@
   <nav id="nav" aria-label="Planets"></nav>
   <div id="time">
     <button id="exploreOpen" aria-haspopup="dialog">Explore</button>
+    <button id="motion" aria-pressed="false">Sun’s motion</button>
     <button id="pause">Pause</button>
     <label>Speed <input id="speed" type="range" min="0.25" max="5" step="0.25" value="1"><output id="speedOut">1×</output></label>
   </div>
@@ -54,7 +58,7 @@
   <div id="exploreBox">
     <div id="exploreTop"><h2 id="exploreTitle">Explore</h2><button id="exploreClose">Close</button></div>
     <div id="exploreList"></div>
-    <p id="exploreCredit">Planet images: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Galaxy: NASA/JPL-Caltech. Comets, nebulae, other star systems and black holes are drawn by code, not photographs.</p>
+    <p id="exploreCredit">Planet images: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Galaxy: NASA/JPL-Caltech. Comets, nebulae, other star systems and black holes are drawn by code, not photographs. The clock counts Earth’s laps around the Sun. Zoomed out, it shows the age of the galaxy, starting from about 13 billion years today and counting up as the Sun moves along its path. Planets farther out than Earth are sped up, and closer ones slowed down, so all of them can be seen moving.</p>
   </div>
 </dialog>
 
@@ -64,6 +68,7 @@
 <script src="js/data-deep.js"></script>
 <script src="js/textures.js"></script>
 <script src="js/scene.js"></script>
+<script src="js/motion.js"></script>
 <script src="js/comets.js"></script>
 <script src="js/systems.js"></script>
 <script src="js/nebula.js"></script>

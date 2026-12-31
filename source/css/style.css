@@ -28,6 +28,10 @@ canvas.hit { cursor: pointer; }
 #intro p { color: var(--muted); }
 body.focused #intro { opacity: 0; }
 
+#clock { position: fixed; right: max(24px, env(safe-area-inset-right)); top: max(22px, env(safe-area-inset-top)); padding: 2px 10px; border-radius: 6px; pointer-events: none;
+  background: rgba(5, 6, 10, .68); color: var(--accent); font-variant-numeric: tabular-nums; }
+
+#clock::before { content: attr(data-label); color: var(--muted); }
 #panel { position: fixed; left: 0; top: 0; bottom: 0; width: var(--panel-w); padding: 20px 24px 28px;
   background: var(--surface); border-right: 1px solid var(--line); overflow-y: auto; z-index: 2;
   transform: translateX(-100%); visibility: hidden;
@@ -54,8 +58,11 @@ body.focused #bar { left: var(--panel-w); }
 #nav button:hover { color: var(--text); background: rgba(255, 255, 255, .08); }
 #nav button[aria-pressed="true"] { color: var(--accent); }
 #time { display: flex; align-items: center; gap: 12px; }
-#pause { width: 76px; padding: 5px 0; border: 1px solid var(--line); border-radius: 6px; }
-#pause:hover { background: rgba(255, 255, 255, .08); }
+#pause { width: 76px; padding: 5px 0; }
+#motion { padding: 5px 12px; white-space: nowrap; }
+#motion[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+#pause, #motion { border: 1px solid var(--line); border-radius: 6px; }
+#pause:hover, #motion:hover { background: rgba(255, 255, 255, .08); }
 #time label { display: flex; align-items: center; gap: 8px; color: var(--muted); }
 #speed { width: 110px; accent-color: var(--accent); }
 #speedOut { width: 34px; font-variant-numeric: tabular-nums; }
@@ -88,6 +95,9 @@ body.focused #credit a { pointer-events: none; }
 #enter:hover { background: #ffd08a; }
 
 #labels .comet { font-size: 12px; color: #a9dcec; }
+#labels .path { padding: 0 7px; border-radius: 4px; font-size: 12px; color: var(--accent); background: rgba(5, 6, 10, .68); }
+#motionNote { max-width: 460px; }
+body.moving #intro :is(.mouse, .finger) { display: none; }
 #labels .mark { width: 8px; height: 8px; border-radius: 50%; background: var(--dot); box-shadow: 0 0 0 1.5px rgba(5, 6, 10, .8), 0 0 8px var(--dot); }
 #labels .hole { --dot: #ff9d4d; }
 #labels .system { --dot: #fff0b8; }
@@ -121,7 +131,7 @@ button { touch-action: manipulation; }
 @media (pointer: coarse) {
   .mouse { display: none; }
   .finger { display: block; }
-  #nav button, #back, #sheet, #pause, #exploreOpen, #exploreClose, #exploreList button, #enter { min-height: 44px; }
+  #nav button, #back, #sheet, #pause, #motion, #exploreOpen, #exploreClose, #exploreList button, #enter { min-height: 44px; }
   #list button { min-height: 32px; }
   #speed { height: 44px; }
 }
@@ -131,6 +141,8 @@ button { touch-action: manipulation; }
   #intro { left: max(16px, env(safe-area-inset-left)); right: 16px; top: max(12px, env(safe-area-inset-top)); }
   #intro h1 { font-size: 19px; }
   #intro p { font-size: 13px; }
+  #clock { right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); font-size: 13px; }
+  body.focused :is(#nav, #exploreOpen, #motion) { display: none; } /* pause and speed stay */
   #credit { display: none; } /* also in the Explore menu */
   #bar { flex-wrap: nowrap; gap: 4px 12px; padding: 20px max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
   #nav { flex: 1; min-width: 0; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none;
@@ -147,17 +159,18 @@ button { touch-action: manipulation; }
   :root { --panel-w: min(300px, 45vw); }
   #panel { padding: 8px 16px 20px max(16px, env(safe-area-inset-left)); }
   #panel h2 { font-size: 24px; margin-top: 4px; }
+  #motionNote { max-width: 38vw; }
   #back { padding-right: 0; }
   #speed { width: 80px; }
-  body.focused #bar { display: none; }
 }
 
 /* Upright phones: the details move to a sheet at the bottom (same rule as in app.js) */
 @media (max-width: 760px) and (orientation: portrait) {
   #bar { flex-direction: column; align-items: stretch; }
   #nav { flex: none; }
-  #time { justify-content: center; }
-  body.focused #bar { display: none; }
+  #time { justify-content: center; flex-wrap: wrap; gap: 0 12px; }
+  body.focused #bar { left: 0; bottom: 46vh; bottom: 46dvh; padding-bottom: 4px; } /* sits on top of the sheet */
+  body.focused.sheet-small #bar { bottom: calc(118px + env(safe-area-inset-bottom)); }
   #panel { right: 0; top: auto; width: auto; height: 46vh; height: 46dvh; border-right: 0; border-top: 1px solid var(--line);
     border-radius: 14px 14px 0 0; padding: 0 16px max(20px, env(safe-area-inset-bottom)); overscroll-behavior: contain; transform: translateY(100%); }
   #panelTop { position: sticky; top: 0; z-index: 1; margin: 0 -16px; padding: 6px 16px 2px; background: #0d1018; }

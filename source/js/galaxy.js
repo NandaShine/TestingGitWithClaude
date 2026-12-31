@@ -5,6 +5,7 @@
 function buildGalaxy(THREE, textures, scene) {
   const texture = textures.Galaxy;
   const WIDTH = 80000; // scene units covered by the image, about 136,000 light-years
+  const TURN = .02; // radians per second
   const SUN = [.5, .6914]; // on the image, from NASA's annotated version
   const toLocal = ([u, v]) => new THREE.Vector3((u - .5) * WIDTH, 0, (v - .5) * WIDTH);
 
@@ -44,6 +45,17 @@ function buildGalaxy(THREE, textures, scene) {
   group.add(disc, stars);
 
   const sunLocal = toLocal(SUN);
+  /* The path of the Sun around the centre: brightest just behind the Sun, with an arrow ahead of it */
+  const ORBIT = sunLocal.length(), START = Math.atan2(-sunLocal.z, sunLocal.x); // clockwise, so the angle goes down
+  const onPath = (ahead, out) => out.set(Math.cos(START - ahead), 0, -Math.sin(START - ahead)).multiplyScalar(ORBIT);
+  const path = buildRibbon(THREE, { orbit: ORBIT, angle: START, speed: -1, age: Math.PI * 2, width: 2.5, color: 0xffc266, floor: .3 });
+  path.mesh.material.blending = THREE.NormalBlending; // keeps its colour on the bright picture
+  const arrowShape = new THREE.Shape([[1, 0], [-.7, .75], [-.3, 0], [-.7, -.75]].map(([x, y]) => new THREE.Vector2(x, y)));
+  const arrow = new THREE.Mesh(new THREE.ShapeGeometry(arrowShape).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xffc266, side: THREE.DoubleSide, transparent: true, opacity: 0, depthWrite: false }));
+  arrow.renderOrder = 1; // on top of the picture
+  group.add(path.mesh, arrow);
+
   const places = GALAXY_PLACES.map(data => {
     const place = { data, local: toLocal(data.at), pos: new THREE.Vector3(), radius: 0, angle: 0,
       label: { ...createLabel(data.label || data.name, 'place'), above: data.above }, hole: null, detail: null };
@@ -62,11 +74,14 @@ function buildGalaxy(THREE, textures, scene) {
   const galaxy = {
     data: GALAXY, pos: group.position, radius: WIDTH / 2, angle: 0, width: WIDTH, places,
     home: { pos: new THREE.Vector3(), radius: 0, label: createLabel('Solar System: you are here', 'here') },
+    path: { pos: new THREE.Vector3(), radius: 0, label: createLabel('Sun’s path', 'path') },
+    lap: Math.PI * 2 / TURN, // seconds for the Sun to go around once
     turn(dt) { // clockwise, as seen from the north side
-      group.rotation.y -= .02 * dt;
+      group.rotation.y -= TURN * dt;
       group.position.copy(sunLocal).applyEuler(group.rotation).negate(); // keeps the Sun at the origin
       for (const place of places) place.detail?.animate(dt);
       group.updateMatrixWorld();
+      onPath(2.6, this.path.pos).applyMatrix4(group.matrixWorld);
       for (const place of places) {
         place.pos.copy(place.local).applyMatrix4(group.matrixWorld);
         place.angle = group.rotation.y; // lets the camera turn together with the galaxy
@@ -88,6 +103,13 @@ function buildGalaxy(THREE, textures, scene) {
       const distance = camera.position.length();
       group.visible = amount > 0;
       disc.material.opacity = .9 * amount * (1 - .95 * near); // the picture is too coarse to use as a close-up
+      path.uniforms.uOpacity.value = .9 * amount * (1 - near);
+      path.mesh.visible = arrow.visible = near < 1;
+      arrow.material.opacity = amount * (1 - near);
+      const zoom = Math.min(1, distance / WIDTH), ahead = .19 * zoom; // the arrow keeps about the same size on screen
+      onPath(ahead, arrow.position);
+      arrow.rotation.y = START - ahead - Math.PI / 2;
+      arrow.scale.setScalar(900 * zoom);
       // Star dots keep their size on screen, so they are dimmed with distance to stop them merging into white
       stars.material.opacity = .5 * amount * Math.min(1, (WIDTH * .4 / distance) ** 1.5) * (nearest?.data.cloud ? 1 - .85 * near : 1); // and again so they do not outshine a nebula
       return { amount, near, nearest };
