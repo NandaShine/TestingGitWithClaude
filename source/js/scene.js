@@ -14,7 +14,8 @@ function buildScene(THREE, textures) {
   const scene = new THREE.Scene(), solar = new THREE.Group(); // solar: everything hidden at galaxy scale
   scene.add(solar);
   scene.add(new THREE.AmbientLight(0xffffff, .4));
-  scene.add(new THREE.PointLight(0xfff4e0, 3.2, 0, 0)); // no falloff, so the outer planets stay visible
+  const lamp = new THREE.PointLight(0xfff4e0, 3.2, 0, 0); // no falloff, so the outer planets stay visible
+  scene.add(lamp);
 
   /* Stars and asteroid belt */
   function points(parent, count, size, color, place) {
@@ -120,5 +121,5 @@ function buildScene(THREE, textures) {
   glow.scale.setScalar(26);
   solar.add(glow);
 
-  return { scene, solar, sky, belt, bodies };
+  return { scene, solar, sky, belt, bodies, lamp };
 }

@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>3D Solar System</title>
+<meta name="theme-color" content="#05060a">
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">
 { "imports": {
@@ -17,12 +18,16 @@
 
 <header id="intro">
   <h1>Solar System</h1>
-  <p>Click a planet to zoom in. Drag to look around, scroll to zoom. Keep zooming out to see the whole galaxy.</p>
+  <p class="mouse">Click a planet or comet to zoom in. Drag to look around, scroll to zoom. Keep zooming out to see the whole galaxy.</p>
+  <p class="finger">Tap a planet or comet. Drag to look around, pinch to zoom out to the galaxy.</p>
   <p id="credit">Planet images: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Galaxy: NASA/JPL-Caltech</p>
 </header>
 
 <aside id="panel" aria-label="Details">
-  <button id="back">← Back to solar system</button>
+  <div id="panelTop">
+    <button id="back">← Back to solar system</button>
+    <button id="sheet" aria-expanded="true" aria-controls="panel">Hide details</button>
+  </div>
   <h2 id="name"></h2>
   <p id="type"></p>
   <p id="desc"></p>
@@ -39,16 +44,29 @@
 <footer id="bar">
   <nav id="nav" aria-label="Planets"></nav>
   <div id="time">
+    <button id="exploreOpen" aria-haspopup="dialog">Explore</button>
     <button id="pause">Pause</button>
     <label>Speed <input id="speed" type="range" min="0.25" max="5" step="0.25" value="1"><output id="speedOut">1×</output></label>
   </div>
 </footer>
 
+<dialog id="explore" aria-labelledby="exploreTitle">
+  <div id="exploreBox">
+    <div id="exploreTop"><h2 id="exploreTitle">Explore</h2><button id="exploreClose">Close</button></div>
+    <div id="exploreList"></div>
+    <p id="exploreCredit">Planet images: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Galaxy: NASA/JPL-Caltech. Comets, nebulae, other star systems and black holes are drawn by code, not photographs.</p>
+  </div>
+</dialog>
+
 <div id="status" role="status">Loading the solar system…</div>
 
 <script src="js/data.js"></script>
+<script src="js/data-deep.js"></script>
 <script src="js/textures.js"></script>
 <script src="js/scene.js"></script>
+<script src="js/comets.js"></script>
+<script src="js/systems.js"></script>
+<script src="js/nebula.js"></script>
 <script src="js/blackhole.js"></script>
 <script src="js/galaxy.js"></script>
 <script src="js/app.js"></script>

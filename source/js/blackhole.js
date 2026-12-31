@@ -13,7 +13,8 @@ const BLACK_HOLE_VERTEX = `
 
 const BLACK_HOLE_FRAGMENT = `
   uniform vec3 uCamera, uHot, uCool;
-  uniform float uTime, uFade;
+  uniform vec4 uStar; // quiet black holes: companion star, position and radius
+  uniform float uTime, uFade, uQuiet;
   varying vec3 vPoint;
   const float REACH = ${BLACK_HOLE_REACH.toFixed(1)}, INNER = 2.6, OUTER = 8.5;
 
@@ -42,34 +43,75 @@ const BLACK_HOLE_FRAGMENT = `
     float density = edge * smoothstep(0.0, 0.8, swirl);
     return vec4(color * (0.5 + 2.6 * heat) * beam * (0.35 + swirl), density * 0.92);
   }
+  float hash3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+  vec3 starfield(vec3 dir) { // stand-in background stars, looked up in the direction the bent ray leaves
+    vec3 sum = vec3(0.0);
+    for (int k = 0; k < 2; k++) {
+      vec3 q = dir * (k == 0 ? 26.0 : 48.0) + 100.0, id = floor(q);
+      float pickStar = hash3(id), d = length(fract(q) - 0.5);
+      sum += step(0.86, pickStar) * smoothstep(0.32, 0.0, d) * mix(vec3(1.0, 0.8, 0.62), vec3(0.7, 0.84, 1.0), hash3(id + 7.0)) * (0.6 + 10.0 * (pickStar - 0.86));
+    }
+    return sum;
+  }
   void main() {
     vec3 ray = normalize(vPoint - uCamera), p = uCamera;
     float b = dot(p, ray), h = b * b - dot(p, p) + REACH * REACH;
     p += ray * max(0.0, -b - sqrt(max(h, 0.0))); // start where the ray enters the bending region
     vec3 v = ray, spin = cross(p, v), color = vec3(0.0);
-    float h2 = dot(spin, spin), alpha = 0.0;
+    float h2 = dot(spin, spin), alpha = 0.0, closest = REACH;
     for (int i = 0; i < 80; i++) {
       float r = length(p);
+      closest = min(closest, r);
       if (r < 1.0) { alpha = 1.0; break; }                    // swallowed
       if (r > REACH + 0.1 && dot(p, v) > 0.0) break;          // escaped
       if (alpha > 0.99) break;
       float dt = clamp((r - 0.8) * 0.2, 0.045, 1.1);
       v += -1.5 * h2 * p / pow(r, 5.0) * dt;                  // bending of light around a black hole
       vec3 next = p + v * dt;
-      if (p.y * next.y < 0.0) {                               // crossed the disc
+      if (uQuiet < 0.5 && p.y * next.y < 0.0) {                               // crossed the disc
         vec4 glow = disc(mix(p, next, p.y / (p.y - next.y)), normalize(v));
         color += (1.0 - alpha) * glow.rgb * glow.a;
         alpha += (1.0 - alpha) * glow.a;
       }
       p = next;
     }
+    if (uQuiet > 0.5 && alpha < 0.5) {                         // no disc: show the bent light from behind instead
+      float edge = smoothstep(0.7, 1.0, sqrt(h2) / REACH);     // blends into the unbent view around it
+      vec3 out_ = normalize(mix(normalize(v), ray, edge)), to = uStar.xyz - p;
+      color = starfield(out_) + vec3(0.55, 0.7, 1.0) * exp(-abs(closest - 1.55) * 14.0) * 0.5;
+      float along = dot(to, out_), miss = length(to - out_ * along) / uStar.w;
+      if (along > 0.0) color += vec3(1.0, 0.8, 0.5) * (smoothstep(1.0, 0.9, miss) * 3.0 + 0.5 * exp(-max(miss - 1.0, 0.0) * 2.5));
+      alpha = smoothstep(1.0, 0.8, sqrt(h2) / REACH);
+      color *= alpha;
+    }
     gl_FragColor = vec4((1.0 - exp(-color * 0.8)) * uFade, alpha * uFade);
   }`;
 
-// Returns { group, radius, animate(dt), show(amount, camera), labels }
+/* Jets: two hollow cones of streaming light, brightest where the line of sight passes through their middle */
+const JET_VERTEX = `
+  varying vec2 vUv;
+  varying float vFacing;
+  void main() {
+    vUv = uv;
+    vec4 view = modelViewMatrix * vec4(position, 1.0);
+    vFacing = abs(dot(normalize(normalMatrix * normal), normalize(view.xyz)));
+    gl_Position = projectionMatrix * view;
+  }`;
+const JET_FRAGMENT = `
+  uniform float uTime, uFade;
+  varying vec2 vUv;
+  varying float vFacing;
+  void main() {
+    float t = vUv.y, knots = 0.65 + 0.35 * sin(t * 34.0 - uTime * 5.0) * sin(t * 13.0 - uTime * 2.1);
+    float light = pow(vFacing, 2.5) * pow(1.0 - t, 1.3) * smoothstep(0.0, 0.05, t) * knots;
+    gl_FragColor = vec4(mix(vec3(0.85, 0.92, 1.0), vec3(0.3, 0.5, 1.0), sqrt(t)) * light * uFade, 1.0);
+  }`;
+
+// Returns { group, labels, minDistance, blocker, animate(dt), show(amount, camera) }
 function buildBlackHole(THREE, place, textures) {
   const group = new THREE.Group(), radius = place.reach, faders = [], movers = [], labels = [];
   const uniforms = { uCamera: { value: new THREE.Vector3() }, uTime: { value: 3 }, uFade: { value: 0 },
+    uQuiet: { value: place.quiet ? 1 : 0 }, uStar: { value: new THREE.Vector4(0, 0, 0, 1) },
     uHot: { value: new THREE.Vector3(...place.hot) }, uCool: { value: new THREE.Vector3(...place.cool) } };
   const hole = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({
     uniforms, vertexShader: BLACK_HOLE_VERTEX, fragmentShader: BLACK_HOLE_FRAGMENT,
@@ -78,6 +120,16 @@ function buildBlackHole(THREE, place, textures) {
   hole.renderOrder = 5;
   group.add(hole);
 
+  const jets = [];
+  if (place.jets) for (const side of place.jets.both ? [1, -1] : [1]) {
+    const { length } = place.jets, cone = new THREE.CylinderGeometry(length * .11, radius * .05, length, 40, 1, true);
+    cone.translate(0, length / 2 + radius * .13, 0);
+    const jet = new THREE.Mesh(cone, new THREE.ShaderMaterial({ uniforms: { uTime: uniforms.uTime, uFade: uniforms.uFade },
+      vertexShader: JET_VERTEX, fragmentShader: JET_FRAGMENT, side: THREE.DoubleSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    if (side < 0) jet.rotation.x = Math.PI;
+    jets.push([jet, side]); group.add(jet);
+  }
+
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 64;
   const ctx = canvas.getContext('2d'), gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
@@ -85,9 +137,9 @@ function buildBlackHole(THREE, place, textures) {
   ctx.fillStyle = gradient; ctx.fillRect(0, 0, 64, 64);
   const glowMap = new THREE.CanvasTexture(canvas);
   const fade = (material, full) => { faders.push([material, full]); return material; };
-  function glowingStar(size, glow, map) {
+  function glowingStar(size, glow, map, tint = '#ffffff') {
     const star = new THREE.Mesh(new THREE.SphereGeometry(size, 40, 28), new THREE.MeshBasicMaterial(map ? { map } : { color: 0xdfeaff }));
-    const halo = new THREE.Sprite(fade(new THREE.SpriteMaterial({ map: glowMap, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), 1));
+    const halo = new THREE.Sprite(fade(new THREE.SpriteMaterial({ map: glowMap, color: tint, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), 1));
     halo.scale.setScalar(glow);
     halo.renderOrder = 4; // before the black hole, so stars behind it are covered
     star.add(halo);
@@ -115,25 +167,16 @@ function buildBlackHole(THREE, place, textures) {
 
   // A companion star, with gas streaming from it into the disc
   if (place.companion) {
-    const { name, size, distance, period } = place.companion, pair = new THREE.Group();
-    const skin = document.createElement('canvas'), sun = textures.Sun.image;
-    skin.width = 1024; skin.height = 512;
-    const paint = skin.getContext('2d');
-    paint.drawImage(sun, 0, 0, 1024, 512);
-    for (const [mode, color] of [['color', '#6fa8ff'], ['screen', '#5f7fb8']]) {
-      paint.globalCompositeOperation = mode; paint.fillStyle = color; paint.fillRect(0, 0, 1024, 512);
-    }
-    const map = new THREE.CanvasTexture(skin);
-    map.colorSpace = THREE.SRGBColorSpace;
-    const star = glowingStar(size, size * 4.2, map);
+    const { name, size, distance, period, glow, stream: feeding = true, tints = [['color', '#6fa8ff'], ['screen', '#5f7fb8']] } = place.companion;
+    const pair = new THREE.Group(), star = glowingStar(size, size * 4.2, starSurface(THREE, textures, tints), glow);
     star.position.x = distance;
-    const GRAINS = 900, spot = new Float32Array(GRAINS * 3);
+    const GRAINS = feeding ? 900 : 0, spot = new Float32Array(GRAINS * 3);
     const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(distance - size * .92, 0, 0),
       new THREE.Vector3(radius * .94, 0, 0), new THREE.Vector3(radius * .37, 0, radius * .69));
     const grains = Array.from({ length: GRAINS }, () => [Math.random(), Math.random() - .5, Math.random() - .5]);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(spot, 3));
-    const stream = new THREE.Points(geometry, fade(new THREE.PointsMaterial({ map: glowMap, size: 3.2, color: 0x86b4ff,
+    const stream = new THREE.Points(geometry, fade(new THREE.PointsMaterial({ map: glowMap, size: 3.2, color: glow || 0x86b4ff,
       transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), .3));
     stream.frustumCulled = false;
     stream.renderOrder = 6;
@@ -142,6 +185,8 @@ function buildBlackHole(THREE, place, textures) {
     movers.push(dt => {
       pair.rotation.y += dt * Math.PI * 2 / period;
       star.rotation.y += dt * .1;
+      const turn = pair.rotation.y, unit = BLACK_HOLE_REACH / radius;
+      uniforms.uStar.value.set(Math.cos(turn) * distance * unit, 0, -Math.sin(turn) * distance * unit, size * unit);
       grains.forEach((grain, i) => {
         grain[0] = (grain[0] + dt * .12) % 1;
         curve.getPoint(grain[0], at);
@@ -154,7 +199,7 @@ function buildBlackHole(THREE, place, textures) {
   }
 
   return {
-    group, labels,
+    group, labels, minDistance: radius / BLACK_HOLE_REACH * 1.5, blocker: radius * .28,
     animate(dt) {
       if (!group.visible) return;
       uniforms.uTime.value += dt;
@@ -166,6 +211,8 @@ function buildBlackHole(THREE, place, textures) {
       group.updateWorldMatrix(true, true);
       uniforms.uFade.value = amount;
       hole.worldToLocal(uniforms.uCamera.value.copy(camera.position)).multiplyScalar(BLACK_HOLE_REACH);
+      const above = uniforms.uCamera.value.y > 0 ? 1 : -1;
+      for (const [jet, side] of jets) jet.renderOrder = side === above ? 6 : 4; // the far jet is covered by the disc
       for (const [material, full] of faders) material.opacity = full * amount;
       for (const item of labels) item.pos.setFromMatrixPosition(item.source.matrixWorld);
     }

@@ -46,11 +46,14 @@ function buildGalaxy(THREE, textures, scene) {
   const sunLocal = toLocal(SUN);
   const places = GALAXY_PLACES.map(data => {
     const place = { data, local: toLocal(data.at), pos: new THREE.Vector3(), radius: 0, angle: 0,
-      label: { ...createLabel(data.label || data.name, 'place'), above: data.above }, hole: null };
-    if (data.reach) {
-      place.hole = buildBlackHole(THREE, data, textures);
-      place.hole.group.position.copy(place.local);
-      group.add(place.hole.group);
+      label: { ...createLabel(data.label || data.name, 'place'), above: data.above }, hole: null, detail: null };
+    const kind = placeKind(data);
+    if (kind !== 'Spiral arms') { // a dot marks the exact spot, even when there is no room for the name
+      place.mark = createLabel('', 'mark ' + { 'Black holes': 'hole', 'Star systems': 'system', 'Nebulae': 'nebula' }[kind]);
+      place.detail = kind === 'Black holes' ? buildBlackHole(THREE, data, textures) : kind === 'Nebulae' ? buildNebula(THREE, data) : buildSystem(THREE, data, textures);
+      if (kind === 'Black holes') place.hole = place.detail; // only black holes can be fallen into
+      place.detail.group.position.copy(place.local);
+      group.add(place.detail.group);
     }
     return place;
   });
@@ -62,32 +65,32 @@ function buildGalaxy(THREE, textures, scene) {
     turn(dt) { // clockwise, as seen from the north side
       group.rotation.y -= .02 * dt;
       group.position.copy(sunLocal).applyEuler(group.rotation).negate(); // keeps the Sun at the origin
-      for (const place of places) place.hole?.animate(dt);
+      for (const place of places) place.detail?.animate(dt);
       group.updateMatrixWorld();
       for (const place of places) {
         place.pos.copy(place.local).applyMatrix4(group.matrixWorld);
         place.angle = group.rotation.y; // lets the camera turn together with the galaxy
       }
     },
-    // How close the camera is to a black hole: 0 far away, 1 right next to it
+    // How close the camera is to a place: 0 far away, 1 right next to it
     closeness(place, camera) {
       const range = Math.log(camera.position.distanceTo(place.pos));
       return 1 - THREE.MathUtils.smoothstep(range, Math.log(500), Math.log(3500));
     },
-    show(amount, camera, visiting) { // amount: 0 hidden, 1 fully visible. visiting: the place being visited, if any
-      let near = 0;
-      for (const place of places) if (place.hole) {
-        const close = place === visiting ? this.closeness(place, camera) : 0;
-        place.hole.show(close, camera);
-        near = Math.max(near, close);
+    show(amount, camera, visiting) { // amount: 0 hidden, 1 fully visible. visiting: the set of places flown to or from
+      let near = 0, nearest = null;
+      for (const place of places) if (place.detail) {
+        const close = visiting.has(place) ? this.closeness(place, camera) : 0;
+        place.detail.show(close, camera);
+        if (close > near) { near = close; nearest = place; }
       }
       amount = Math.max(amount, near);
       const distance = camera.position.length();
       group.visible = amount > 0;
       disc.material.opacity = .9 * amount * (1 - .95 * near); // the picture is too coarse to use as a close-up
       // Star dots keep their size on screen, so they are dimmed with distance to stop them merging into white
-      stars.material.opacity = .5 * amount * Math.min(1, (WIDTH * .4 / distance) ** 1.5);
-      return { amount, near };
+      stars.material.opacity = .5 * amount * Math.min(1, (WIDTH * .4 / distance) ** 1.5) * (nearest?.data.cloud ? 1 - .85 * near : 1); // and again so they do not outshine a nebula
+      return { amount, near, nearest };
     }
   };
   return galaxy;
